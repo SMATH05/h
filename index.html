@@ -103,6 +103,23 @@
       color: rgba(230, 210, 255, 0.85);
     }
 
+    /* ── Close button (mobile only) ── */
+    #tooltip-close {
+      display: none;
+      position: absolute;
+      top: 12px; right: 14px;
+      background: rgba(180,140,255,0.15);
+      border: none;
+      color: rgba(255,255,255,0.6);
+      font-size: 1.1rem;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      line-height: 28px;
+      text-align: center;
+      pointer-events: all;
+    }
+
     /* ── Footer hint ── */
     .hint {
       position: fixed;
@@ -115,6 +132,7 @@
       text-transform: uppercase;
       color: rgba(255,255,255,0.2);
       pointer-events: none;
+      white-space: nowrap;
       animation: pulse 3s ease-in-out infinite;
     }
     @keyframes pulse {
@@ -152,6 +170,52 @@
       color: rgba(255,255,255,0.7);
       white-space: nowrap;
     }
+
+    /* ════════════════════════════════
+       MOBILE  ( ≤ 600px )
+    ════════════════════════════════ */
+    @media (max-width: 600px) {
+      /* Tighter header */
+      .header { padding: 18px 16px 0; }
+      .subtitle { font-size: 0.6rem; letter-spacing: 0.16em; }
+
+      /* Legend → compact horizontal strip at bottom */
+      .legend {
+        right: unset;
+        top: unset;
+        bottom: 52px;
+        left: 50%;
+        transform: translateX(-50%);
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 14px;
+        width: 90vw;
+      }
+      .legend-label { font-size: 0.58rem; }
+
+      /* Hint moves up */
+      .hint { bottom: 10px; font-size: 0.6rem; }
+
+      /* Tooltip → full-width bottom sheet */
+      #tooltip {
+        left: 0 !important;
+        top: unset !important;
+        bottom: 0;
+        width: 100%;
+        max-width: 100%;
+        transform: translateY(20px);
+      }
+      #tooltip.visible { transform: translateY(0); }
+      .tooltip-inner {
+        border-radius: 20px 20px 0 0;
+        padding: 20px 22px 32px;
+        position: relative;
+      }
+      .tooltip-poem { font-size: 1rem; }
+      .tooltip-name { font-size: 1.35rem; }
+      #tooltip-close { display: block; }
+    }
   </style>
 </head>
 <body>
@@ -165,6 +229,7 @@
 
 <div id="tooltip">
   <div class="tooltip-inner">
+    <button id="tooltip-close" aria-label="Close">✕</button>
     <div class="tooltip-element" id="tt-element"></div>
     <div class="tooltip-name" id="tt-name"></div>
     <div class="tooltip-divider"></div>
@@ -179,7 +244,7 @@
   <div class="legend-item"><div class="legend-dot" style="background:#ffd97d;box-shadow:0 0 8px #ffd97d"></div><div class="legend-label">The sparks</div></div>
 </div>
 
-<div class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom</div>
+<div class="hint" id="hint-text">Drag to rotate &nbsp;·&nbsp; Scroll to zoom</div>
 
 <script type="importmap">
 {
@@ -306,8 +371,9 @@ renderer.toneMappingExposure = 1.2;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x03020a, 0.045);
 
+const isMobile = window.innerWidth <= 600;
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 0, 11);
+camera.position.set(0, 0, isMobile ? 16 : 11);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -410,16 +476,24 @@ BONDS.forEach(([idA, idB]) => {
   if (a && b) createBond(a, b);
 });
 
-// ── Raycaster / Hover ──────────────────────────────────────────────────────
+// ── Raycaster / Hover & Touch ─────────────────────────────────────────────
 const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
-const tooltip = document.getElementById('tooltip');
-const ttEl    = document.getElementById('tt-element');
-const ttName  = document.getElementById('tt-name');
-const ttPoem  = document.getElementById('tt-poem');
+const mouse = new THREE.Vector2(-9999, -9999); // off-screen by default
+const tooltipEl = document.getElementById('tooltip');
+const ttEl      = document.getElementById('tt-element');
+const ttName    = document.getElementById('tt-name');
+const ttPoem    = document.getElementById('tt-poem');
+const closeBtn  = document.getElementById('tooltip-close');
+const hintEl    = document.getElementById('hint-text');
 
 let hoveredMesh = null;
 let tooltipX = 0, tooltipY = 0;
+let isTouchDevice = false;
+
+// Update hint for mobile
+if (window.innerWidth <= 600) {
+  hintEl.textContent = 'Tap an atom to reveal its memory';
+}
 
 function onMouseMove(e) {
   mouse.x = (e.clientX / window.innerWidth)  * 2 - 1;
@@ -429,25 +503,51 @@ function onMouseMove(e) {
 }
 window.addEventListener('mousemove', onMouseMove);
 
-// Touch support
-window.addEventListener('touchmove', e => {
+// Touch: tap to show/hide atom info
+window.addEventListener('touchstart', e => {
+  isTouchDevice = true;
   const t = e.touches[0];
   mouse.x = (t.clientX / window.innerWidth)  * 2 - 1;
   mouse.y = -(t.clientY / window.innerHeight) * 2 + 1;
   tooltipX = t.clientX;
   tooltipY = t.clientY;
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(atomMeshes, false);
+  if (hits.length > 0) {
+    const hit = hits[0].object;
+    if (hoveredMesh) resetAtom(hoveredMesh);
+    hoveredMesh = hit;
+    highlightAtom(hoveredMesh);
+    showTooltip(hoveredMesh);
+  } else {
+    // Tapped empty space — dismiss
+    if (hoveredMesh) resetAtom(hoveredMesh);
+    hoveredMesh = null;
+    hideTooltip();
+  }
+  // Reset so raycaster doesn't keep firing in animate loop
+  mouse.set(-9999, -9999);
 }, { passive: true });
 
+// Close button (mobile bottom sheet)
+closeBtn.addEventListener('click', () => {
+  if (hoveredMesh) resetAtom(hoveredMesh);
+  hoveredMesh = null;
+  hideTooltip();
+});
+
 function positionTooltip() {
-  const tw = tooltip.offsetWidth  || 320;
-  const th = tooltip.offsetHeight || 140;
+  if (window.innerWidth <= 600) return; // bottom sheet — CSS handles it
+  const tw = tooltipEl.offsetWidth  || 320;
+  const th = tooltipEl.offsetHeight || 140;
   let x = tooltipX + 20;
   let y = tooltipY - th / 2;
   if (x + tw > window.innerWidth - 16)  x = tooltipX - tw - 20;
   if (y < 10) y = 10;
   if (y + th > window.innerHeight - 10) y = window.innerHeight - th - 10;
-  tooltip.style.left = x + 'px';
-  tooltip.style.top  = y + 'px';
+  tooltipEl.style.left = x + 'px';
+  tooltipEl.style.top  = y + 'px';
 }
 
 function showTooltip(mesh) {
@@ -456,11 +556,11 @@ function showTooltip(mesh) {
   ttName.textContent = d.label;
   ttPoem.textContent = d.poem;
   positionTooltip();
-  tooltip.classList.add('visible');
+  tooltipEl.classList.add('visible');
   controls.autoRotate = false;
 }
 function hideTooltip() {
-  tooltip.classList.remove('visible');
+  tooltipEl.classList.remove('visible');
   controls.autoRotate = true;
 }
 
@@ -484,28 +584,29 @@ function animate() {
   pLight2.position.x = Math.cos(t * 0.25) * 4;
   pLight2.position.z = Math.sin(t * 0.35) * 5;
 
-  // Raycasting
-  raycaster.setFromCamera(mouse, camera);
-  const hits = raycaster.intersectObjects(atomMeshes, false);
-
-  if (hits.length > 0) {
-    const hit = hits[0].object;
-    if (hit !== hoveredMesh) {
-      if (hoveredMesh) resetAtom(hoveredMesh);
-      hoveredMesh = hit;
-      highlightAtom(hoveredMesh);
-      showTooltip(hoveredMesh);
+  // Raycasting (mouse only; touch handled in touchstart)
+  if (!isTouchDevice) {
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(atomMeshes, false);
+    if (hits.length > 0) {
+      const hit = hits[0].object;
+      if (hit !== hoveredMesh) {
+        if (hoveredMesh) resetAtom(hoveredMesh);
+        hoveredMesh = hit;
+        highlightAtom(hoveredMesh);
+        showTooltip(hoveredMesh);
+      } else {
+        positionTooltip();
+      }
+      canvas.style.cursor = 'pointer';
     } else {
-      positionTooltip();
+      if (hoveredMesh) {
+        resetAtom(hoveredMesh);
+        hoveredMesh = null;
+        hideTooltip();
+      }
+      canvas.style.cursor = 'grab';
     }
-    canvas.style.cursor = 'pointer';
-  } else {
-    if (hoveredMesh) {
-      resetAtom(hoveredMesh);
-      hoveredMesh = null;
-      hideTooltip();
-    }
-    canvas.style.cursor = 'grab';
   }
 
   controls.update();
@@ -530,6 +631,12 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  // Update hint on orientation change
+  if (hintEl) {
+    hintEl.textContent = window.innerWidth <= 600
+      ? 'Tap an atom to reveal its memory'
+      : 'Drag to rotate \u00b7 Scroll to zoom';
+  }
 });
 </script>
 </body>
