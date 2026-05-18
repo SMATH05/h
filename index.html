@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hadil & Mohammed — The Molecule of Us</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #03020a;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      color: #fff;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 20px 0;
+      pointer-events: none;
+    }
+    .title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.6rem, 4vw, 2.8rem);
+      font-weight: 300;
+      letter-spacing: 0.18em;
+      background: linear-gradient(135deg, #e8c9f0 0%, #b89ef5 40%, #7ecbff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-align: center;
+    }
+    .subtitle {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+    }
+
+    /* ── Tooltip ── */
+    #tooltip {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      max-width: 320px;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      transform: translateY(8px);
+    }
+    #tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .tooltip-inner {
+      background: rgba(10, 6, 28, 0.85);
+      border: 1px solid rgba(180, 140, 255, 0.3);
+      border-radius: 16px;
+      padding: 18px 22px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 0 40px rgba(120, 80, 220, 0.25), 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .tooltip-element {
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(180, 150, 255, 0.7);
+      margin-bottom: 4px;
+    }
+    .tooltip-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem;
+      font-weight: 400;
+      color: #e8d8ff;
+      margin-bottom: 10px;
+    }
+    .tooltip-divider {
+      width: 32px;
+      height: 1px;
+      background: linear-gradient(90deg, #b89ef5, transparent);
+      margin-bottom: 10px;
+    }
+    .tooltip-poem {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: rgba(230, 210, 255, 0.85);
+    }
+
+    /* ── Footer hint ── */
+    .hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.2);
+      pointer-events: none;
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.2; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ── Legend ── */
+    .legend {
+      position: fixed;
+      right: 28px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0.6;
+    }
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .legend-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.7);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="header">
+  <div class="title">Hadil &amp; Mohammed</div>
+  <div class="subtitle">The Molecule of Us &nbsp;·&nbsp; Hover any atom</div>
+</div>
+
+<div id="tooltip">
+  <div class="tooltip-inner">
+    <div class="tooltip-element" id="tt-element"></div>
+    <div class="tooltip-name" id="tt-name"></div>
+    <div class="tooltip-divider"></div>
+    <div class="tooltip-poem" id="tt-poem"></div>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b9d;box-shadow:0 0 8px #ff6b9d"></div><div class="legend-label">Hadil &amp; Mohammed</div></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#b89ef5;box-shadow:0 0 8px #b89ef5"></div><div class="legend-label">Her essence</div></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7ecbff;box-shadow:0 0 8px #7ecbff"></div><div class="legend-label">Our memories</div></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffd97d;box-shadow:0 0 8px #ffd97d"></div><div class="legend-label">The sparks</div></div>
+</div>
+
+<div class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Atom Data ──────────────────────────────────────────────────────────────
+const ATOMS = [
+  {
+    id: 'center',
+    label: 'Hadil',
+    element: 'O — Oxygen',
+    poem: 'Essential for life.\nWithout you, nothing breathes.\nYou are the reason every molecule forms — including me.',
+    position: [0, 0, 0],
+    color: 0xff6b9d,
+    emissive: 0x8b1a3a,
+    radius: 0.95,
+    type: 'center'
+  },
+  {
+    id: 'laugh',
+    label: 'Hadil\'s Laugh',
+    element: 'N — Nitrogen',
+    poem: 'The first time I heard you laugh,\nI forgot to breathe.\nYou made the whole room lighter — and my whole world brighter.',
+    position: [2.8, 0.8, 0.5],
+    color: 0xb89ef5,
+    emissive: 0x3a1a8b,
+    radius: 0.72,
+    type: 'her'
+  },
+  {
+    id: 'kindness',
+    label: 'Hadil\'s Kindness',
+    element: 'C — Carbon',
+    poem: 'The backbone of everything I admire.\nYou give without counting, love without conditions.\nEvery bond I have runs through you, Hadil.',
+    position: [-2.6, 1.2, 0.3],
+    color: 0xb89ef5,
+    emissive: 0x3a1a8b,
+    radius: 0.72,
+    type: 'her'
+  },
+  {
+    id: 'daywemet',
+    label: 'May 14, 2026',
+    element: 'H — Hydrogen',
+    poem: 'The day Hadil & Mohammed became us.\nThe smallest calendar date.\nThe biggest turning point.\nEverything beautiful began right here.',
+    position: [0.6, -2.9, 0.4],
+    color: 0xffd97d,
+    emissive: 0x5c3a00,
+    radius: 0.58,
+    type: 'spark'
+  },
+  {
+    id: 'boards',
+    label: 'Her Ambition',
+    element: 'Fe — Iron',
+    poem: 'I watched Hadil work harder\nthan anyone I have ever known.\nStrong, relentless, unstoppable.\nI fell in love with her fire.',
+    position: [1.4, 2.4, -1.8],
+    color: 0x7ecbff,
+    emissive: 0x003a5c,
+    radius: 0.65,
+    type: 'memory'
+  },
+  {
+    id: 'silence',
+    label: 'Our Comfortable Silence',
+    element: 'He — Helium',
+    poem: 'Mohammed & Hadil don\'t always need words.\nSitting next to you, saying nothing —\nthat silence holds more than most conversations ever could.',
+    position: [-1.8, -1.6, 2.2],
+    color: 0x7ecbff,
+    emissive: 0x003a5c,
+    radius: 0.58,
+    type: 'memory'
+  },
+  {
+    id: 'dreams',
+    label: 'Hadil\'s Dreams',
+    element: 'Au — Gold',
+    poem: 'Hadil speaks of the future\nlike it is already written in gold.\nI want to be in every single chapter.',
+    position: [-0.5, 0.6, 3.1],
+    color: 0xffd97d,
+    emissive: 0x5c3a00,
+    radius: 0.62,
+    type: 'spark'
+  },
+  {
+    id: 'me',
+    label: 'Mohammed',
+    element: 'Ψ — The Other Half',
+    poem: 'I am bonded to all of you, Hadil.\nTo your laugh, your kindness,\nyour ambition, your dreams.\nSince May 14, 2026 —\nwe are not just together.\nWe are a stable, essential compound.',
+    position: [-0.4, -0.3, -3.2],
+    color: 0xff6b9d,
+    emissive: 0x8b1a3a,
+    radius: 0.78,
+    type: 'center'
+  }
+];
+
+// Bonds: which pairs are bonded
+const BONDS = [
+  ['center','laugh'], ['center','kindness'], ['center','daywemet'],
+  ['center','boards'], ['center','silence'], ['center','dreams'],
+  ['me','center'], ['me','laugh'], ['me','kindness'],
+  ['me','boards'], ['me','silence'], ['me','dreams'],
+  ['laugh','daywemet'], ['kindness','boards']
+];
+
+// ── Scene Setup ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('bg-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x03020a, 0.045);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0, 11);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 5;
+controls.maxDistance = 20;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.4;
+
+// ── Lighting ───────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x1a0a2e, 3));
+const dLight = new THREE.DirectionalLight(0xffffff, 1.5);
+dLight.position.set(5, 8, 5);
+scene.add(dLight);
+
+const pLight1 = new THREE.PointLight(0xb89ef5, 8, 18);
+pLight1.position.set(-3, 3, 4);
+scene.add(pLight1);
+const pLight2 = new THREE.PointLight(0xff6b9d, 6, 14);
+pLight2.position.set(3, -3, -4);
+scene.add(pLight2);
+const pLight3 = new THREE.PointLight(0x7ecbff, 5, 16);
+pLight3.position.set(0, -4, 6);
+scene.add(pLight3);
+
+// ── Star Field ─────────────────────────────────────────────────────────────
+const starGeo = new THREE.BufferGeometry();
+const starCount = 1800;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount * 3; i++) starPos[i] = (Math.random() - 0.5) * 80;
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.06, transparent: true, opacity: 0.6 });
+scene.add(new THREE.Points(starGeo, starMat));
+
+// ── Build Atoms ────────────────────────────────────────────────────────────
+const atomMeshes = [];
+const atomMap = {};
+
+ATOMS.forEach(atom => {
+  const geo = new THREE.SphereGeometry(atom.radius, 48, 48);
+  const mat = new THREE.MeshStandardMaterial({
+    color: atom.color,
+    emissive: atom.emissive,
+    emissiveIntensity: 0.5,
+    metalness: 0.1,
+    roughness: 0.25,
+    transparent: true,
+    opacity: 0.92
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(...atom.position);
+  mesh.userData = { ...atom, originalColor: atom.color, originalEmissive: atom.emissive };
+
+  // Glow sphere
+  const glowGeo = new THREE.SphereGeometry(atom.radius * 1.45, 32, 32);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: atom.color,
+    transparent: true,
+    opacity: 0.06,
+    side: THREE.BackSide
+  });
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  mesh.add(glow);
+
+  scene.add(mesh);
+  atomMeshes.push(mesh);
+  atomMap[atom.id] = mesh;
+});
+
+// ── Build Bonds ────────────────────────────────────────────────────────────
+function createBond(a, b) {
+  const start = new THREE.Vector3(...a.position);
+  const end   = new THREE.Vector3(...b.position);
+  const dir   = new THREE.Vector3().subVectors(end, start);
+  const len   = dir.length();
+  const mid   = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+
+  const geo = new THREE.CylinderGeometry(0.055, 0.055, len, 12);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0x4a3080,
+    emissiveIntensity: 0.4,
+    transparent: true,
+    opacity: 0.28,
+    metalness: 0.3,
+    roughness: 0.6
+  });
+  const bond = new THREE.Mesh(geo, mat);
+  bond.position.copy(mid);
+  bond.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    dir.normalize()
+  );
+  scene.add(bond);
+}
+
+BONDS.forEach(([idA, idB]) => {
+  const a = ATOMS.find(x => x.id === idA);
+  const b = ATOMS.find(x => x.id === idB);
+  if (a && b) createBond(a, b);
+});
+
+// ── Raycaster / Hover ──────────────────────────────────────────────────────
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = document.getElementById('tooltip');
+const ttEl    = document.getElementById('tt-element');
+const ttName  = document.getElementById('tt-name');
+const ttPoem  = document.getElementById('tt-poem');
+
+let hoveredMesh = null;
+let tooltipX = 0, tooltipY = 0;
+
+function onMouseMove(e) {
+  mouse.x = (e.clientX / window.innerWidth)  * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  tooltipX = e.clientX;
+  tooltipY = e.clientY;
+}
+window.addEventListener('mousemove', onMouseMove);
+
+// Touch support
+window.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  mouse.x = (t.clientX / window.innerWidth)  * 2 - 1;
+  mouse.y = -(t.clientY / window.innerHeight) * 2 + 1;
+  tooltipX = t.clientX;
+  tooltipY = t.clientY;
+}, { passive: true });
+
+function positionTooltip() {
+  const tw = tooltip.offsetWidth  || 320;
+  const th = tooltip.offsetHeight || 140;
+  let x = tooltipX + 20;
+  let y = tooltipY - th / 2;
+  if (x + tw > window.innerWidth - 16)  x = tooltipX - tw - 20;
+  if (y < 10) y = 10;
+  if (y + th > window.innerHeight - 10) y = window.innerHeight - th - 10;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top  = y + 'px';
+}
+
+function showTooltip(mesh) {
+  const d = mesh.userData;
+  ttEl.textContent   = d.element;
+  ttName.textContent = d.label;
+  ttPoem.textContent = d.poem;
+  positionTooltip();
+  tooltip.classList.add('visible');
+  controls.autoRotate = false;
+}
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+  controls.autoRotate = true;
+}
+
+// ── Animate ────────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Gentle atom pulse
+  atomMeshes.forEach((m, i) => {
+    const base = m.userData.radius;
+    const s = 1 + Math.sin(t * 1.2 + i * 1.1) * 0.022;
+    m.scale.setScalar(s);
+  });
+
+  // Lights drift
+  pLight1.position.x = Math.sin(t * 0.3) * 5;
+  pLight1.position.y = Math.cos(t * 0.2) * 4;
+  pLight2.position.x = Math.cos(t * 0.25) * 4;
+  pLight2.position.z = Math.sin(t * 0.35) * 5;
+
+  // Raycasting
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(atomMeshes, false);
+
+  if (hits.length > 0) {
+    const hit = hits[0].object;
+    if (hit !== hoveredMesh) {
+      if (hoveredMesh) resetAtom(hoveredMesh);
+      hoveredMesh = hit;
+      highlightAtom(hoveredMesh);
+      showTooltip(hoveredMesh);
+    } else {
+      positionTooltip();
+    }
+    canvas.style.cursor = 'pointer';
+  } else {
+    if (hoveredMesh) {
+      resetAtom(hoveredMesh);
+      hoveredMesh = null;
+      hideTooltip();
+    }
+    canvas.style.cursor = 'grab';
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function highlightAtom(mesh) {
+  mesh.material.emissiveIntensity = 1.4;
+  mesh.material.opacity = 1;
+  mesh.children[0].material.opacity = 0.18;
+}
+function resetAtom(mesh) {
+  mesh.material.emissiveIntensity = 0.5;
+  mesh.material.opacity = 0.92;
+  mesh.children[0].material.opacity = 0.06;
+}
+
+animate();
+
+// ── Resize ─────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
